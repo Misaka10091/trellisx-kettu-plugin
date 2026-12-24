@@ -81,6 +81,6 @@ trellisx task archive my-feature --json
 
 `Brainstorm & PRD` → `Design & Plan` → `Implement` → `Independent Check` → `Accept` → `Finish & Archive`
 
-每个节点共享同一个 `task_slug` 与 `.trellis/` 任务目录；用户最终验收后再记录日志并归档。`trellisx task archive` 与 `trellisx journal add` 默认不执行 `git commit`，提交由用户按项目策略自行确认。
+每个节点共享同一个 `task_slug` 与 `.trellis/` 任务目录；审查通过进入 `Accept` 后由 `trellis-explorer` 以交互式协作模式接管，按需在当前任务目录/worktree 的可见终端自动启动本地预览服务（端口冲突时自动切换空闲端口，验收期间保持会话与服务存活且不改业务代码），待用户确认「验收并归档」或「退回实现」后先自动关闭预览服务，再推进归档或退回实现。`trellisx task archive` 与 `trellisx journal add` 默认不执行 `git commit`，提交由用户按项目策略自行确认。
 
 完整操作说明见 [skills/trellis-kettu/SKILL.md](skills/trellis-kettu/SKILL.md)。

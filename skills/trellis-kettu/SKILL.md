@@ -55,7 +55,7 @@ trellisx workflow --save kettu
 2. `design-plan`（审阅）：基于 `task_slug` 读取任务与匹配规范，产出 `design.md` / `implement.md`，等待用户通过、修改或放弃。
 3. `implement`（自动）：读取任务文档，启动任务，匹配规范，完成核心实现与最小必要验证。
 4. `independent-check`（自动、只读审查）：核对实现与规范，输出 `Pass` 或带位置/触发条件/影响/依据的 `Changes Requested`。
-5. `accept`（用户输入）：用户选择验收归档或退回实现。
+5. `accept`（协作多轮）：自动判断变更是否需要本地预览服务（纯文档/CLI 等直接跳过）；需要时严格在当前任务目录/worktree 通过 Kettu 可见终端启动预览（默认端口被占用时自动换空闲端口，不误杀主仓库等无关进程），确认可达后发给用户预览地址与验收要点；验收期间保持会话与服务存活且不修改业务代码，支持看日志、重启服务与沟通反馈；用户确认「验收并归档」或「退回实现」后，先自动干净关闭预览服务再推进或退回。
 6. `finish-archive`（自动）：`task finish` 仅清除会话 active 指针，随后追加 workspace journal 并通过 `task archive` 标记 `completed` 与归档，不自动提交 Git。
 
 每个节点都通过同一个 `task_slug` 与 `.trellis/tasks/<date-slug>/` 目录接力；规范与日志始终来自 `.trellis/spec/` 与 `.trellis/workspace/`。

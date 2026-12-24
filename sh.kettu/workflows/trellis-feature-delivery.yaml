@@ -1,15 +1,15 @@
 format: 2
 name: Trellis Feature Delivery
 short_name: Trellis Delivery
-description: Plan, implement, independently review, accept, and archive one Trellis task through the native trellisx CLI and a shared .trellis/ task directory.
-when: Use for feature delivery, refactors, or complex fixes that need staged planning, implementation, independent review, and acceptance across sessions.
+description: Plan, implement, independently review, interactively accept, and archive one Trellis task through the native trellisx CLI and a shared .trellis/ task directory.
+when: Use for feature delivery, refactors, or complex fixes that need staged planning, implementation, independent review, and interactive acceptance across sessions.
 limits:
   send_back: 3
 locales:
   zh-CN:
     name: Trellis 功能交付
     short_name: Trellis 交付
-    description: 通过原生 trellisx CLI 与共享的 .trellis/ 任务目录，完成单个 Trellis 任务的需求梳理、方案设计、核心实现、独立只读审查、验收与归档。
+    description: 通过原生 trellisx CLI 与共享的 .trellis/ 任务目录，完成单个 Trellis 任务的需求梳理、方案设计、核心实现、独立只读审查、交互式验收与归档。
     when: 需要按阶段推进功能开发、重构或复杂修复，并希望跨会话精准接力同一个 Trellis 任务时使用。
     steps:
       brainstorm-prd: 需求梳理与 PRD
@@ -65,7 +65,7 @@ steps:
 
       1. Run `trellisx task get <task_slug> --docs --json` to read `prd.md` and the current task record.
       2. Run `trellisx context --task <task_slug> --json` and `trellisx spec match <relevant-files...> --content --json` to calibrate the contract and governing specs.
-      3. Write `design.md` for non-trivial architecture, interfaces, persistence, state transitions, and boundaries, and `implement.md` with ordered implementation steps, expected file scope, and minimum necessary acceptance commands.
+      3. Write `design.md` for non-trivial architecture, interfaces, persistence, state transitions, and boundaries, and `implement.md` with ordered implementation steps, expected file scope, minimum necessary acceptance commands, and local preview/acceptance checkpoints when UI, web, or local services are affected.
       4. Keep the task slug and directory path visible in the documents. Do not modify business code in this step.
 
       Hand in the documents for user review. If the user requests revisions, update them; if the plan is dropped, report that outcome. Never depend on `python3`; use the native `trellisx` CLI.
@@ -126,18 +126,37 @@ steps:
   - id: accept
     name: Accept
     prefix: 05 Accept
-    mode: input
+    mode: collab
+    output: note
     prompt: |
-      Review the implementation summary, the independent review report, and the verification results against the task acceptance checks. Decide whether to accept and archive the task, or send it back to implementation with concrete reasons.
-    input:
-      choices:
-        - Accept & Archive
-        - Send Back to Implement
+      Lead interactive acceptance with the user in multiple turns. Do not modify business code, tracked source files, or task implementation in this step, and never depend on `python3` or legacy Python scripts.
+
+      1. Gather context in the current task checkout/worktree:
+         - Run `trellisx task get <task_slug> --docs --json` and `trellisx context --json` to read `prd.md`, `design.md`, `implement.md`, and worktree paths.
+         - Confirm the current checkout root (`git rev-parse --show-toplevel`), branch, and changed files so all verification strictly targets this task's directory/worktree.
+      2. Auto-detect whether a local preview service is needed (cross-project, no hardcoded project or port):
+         - Inspect task docs, changed files, and project manifests/configs (such as `package.json`, `Makefile`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `docker-compose*`, or framework configs).
+         - Skip starting any preview server if the task has no UI, web, docs site, or local HTTP/service runtime surface to preview (for example: pure documentation, specs/prompts/configs, libraries without a preview app, or pure CLI/unit-tested changes).
+      3. When local preview IS needed, start it strictly from this task's directory/worktree:
+         - Derive the startup command from the project's own configuration or `implement.md`, targeting only the service(s) affected by this task. Never point at the main repository or reuse a process running from another branch/worktree.
+         - Check whether the default port is already occupied (for example, by the main repository or another process). Never kill unrelated processes; instead pick an available local port dynamically and pass it via the stack's own port flag or environment variable (or capture the fallback port if the tool auto-selects one, wiring any dependent frontend/API proxy env vars supported by the project).
+         - Start the service in a persistent visible Kettu terminal tab using Kettu's terminal tools (`terminal_run` with a concise `name` like `Preview: <service>`, then `terminal_wait` / `terminal_read` to inspect startup output) so the user can view live logs. Do not hide long-running preview servers in an ephemeral background shell.
+         - Wait until startup logs confirm the server is listening, extract the actual bound URL/port from the terminal output, verify the endpoint is reachable and served by this newly started process, and ensure the terminal remains running. If startup fails (e.g., missing worktree-local dependencies or runtime errors), report the exact terminal output instead of guessing a URL.
+      4. Present the acceptance brief and hold the session open for interactive testing:
+         - Share the current checkout/worktree path and branch, reachable preview URL(s) (noting any fallback port) plus terminal tab name/id when started, a concise summary of implementation/review/checks, and a focused acceptance checklist from `prd.md` / `implement.md`.
+         - Reply normally and end your turn without calling `report_step` so the user can test live, ask to inspect terminal logs (`terminal_read`), restart the preview service (`terminal_stop` then `terminal_run`), or discuss issues.
+         - Invite the user to reply directly in chat when ready to confirm `Accept & Archive` (验收通过) or `Send Back to Implement` (退回实现, with concrete reasons) so you can cleanly stop any preview service before advancing.
+      5. Clean teardown before advancing or sending back:
+         - Only after the user explicitly confirms acceptance or send-back, stop and close every preview terminal tab started in this step with `terminal_stop` (`close: true`), and verify the preview process has exited and released its port (never terminate unrelated processes outside this step's preview terminals).
+         - Verify no tracked repository files were modified during acceptance.
+         - Call `report_step` with `Accept & Archive` (including `task_slug`, task directory, acceptance summary, and confirmation that preview service(s) were stopped) or `Send Back to Implement` (including concrete, actionable blocking items for `implement` and confirmation that preview service(s) were stopped).
     branches:
       - label: Accept & Archive
         to: finish-archive
       - label: Send Back to Implement
         to: implement
+    options:
+      role: trellis-explorer
   - id: finish-archive
     name: Finish & Archive
     prefix: 06 Finish & Archive
