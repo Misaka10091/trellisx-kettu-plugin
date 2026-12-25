@@ -56,7 +56,7 @@ trellisx workflow --save kettu
 3. `implement`（自动）：读取任务文档，启动任务，匹配规范，完成核心实现与最小必要验证。
 4. `independent-check`（自动、只读审查）：核对实现与规范，输出 `Pass` 或带位置/触发条件/影响/依据的 `Changes Requested`。
 5. `accept`（协作多轮）：自动判断变更是否需要本地预览服务（纯文档/CLI 等直接跳过）；需要时严格在当前任务目录/worktree 通过 Kettu 可见终端启动预览（默认端口被占用时自动换空闲端口，不误杀主仓库等无关进程），确认可达后发给用户预览地址与验收要点；验收期间保持会话与服务存活且不修改业务代码，支持看日志、重启服务与沟通反馈；用户确认「验收并归档」或「退回实现」后，先自动干净关闭预览服务再推进或退回。
-6. `finish-archive`（自动）：`task finish` 仅清除会话 active 指针，随后追加 workspace journal 并通过 `task archive` 标记 `completed` 与归档，不自动提交 Git。
+6. `finish-archive`（协作多轮）：先读取项目 `.trellis/spec/` 与仓库约定，并盘点当前 worktree、分支、改动文件与远端状态，按项目规范动态给出可选收尾方案（始终保留「仅归档不做 Git 操作」兜底，并按需提供符合规范的 commit / merge / push / PR 等交付选项或自由定制）；待用户明确确认后安全执行 `task finish`、`journal add`（回填真实 commit hash）、`task archive` 及所选 Git 动作（绝不擅自提交、强推或静默纳入无关脏文件）。
 
 每个节点都通过同一个 `task_slug` 与 `.trellis/tasks/<date-slug>/` 目录接力；规范与日志始终来自 `.trellis/spec/` 与 `.trellis/workspace/`。
 

@@ -160,17 +160,29 @@ steps:
   - id: finish-archive
     name: Finish & Archive
     prefix: 06 Finish & Archive
-    mode: auto
+    mode: collab
     output: note
     prompt: |
-      Close out the accepted task with the native `trellisx` CLI. Never depend on `python3`, and do not run `git commit`.
+      Close out the accepted task interactively with the user in multiple turns using the native `trellisx` CLI. Never depend on `python3`, and never run `git commit`, `git merge`, `git push`, or PR/release commands before the user explicitly confirms a plan.
 
-      1. Run `trellisx task finish <task_slug> --json`. It clears the session's active-task pointer without changing the task status.
-      2. Run `trellisx journal add --title "<title>" --summary "<summary>" --task <task_slug> --commits "<commits if any>" --json` to record the outcome in the developer workspace journal.
-      3. Run `trellisx task archive <task_slug> --json`. Archiving marks the task `completed`, records `completedAt` when absent, clears remaining session pointers, and moves it into `.trellis/tasks/archive/<YYYY-MM>/`.
-      4. Confirm whether tests and checks passed, and remind the user to follow the project's commit policy separately; this step does not commit.
-
-      Report the journal path, archive path, and final verification status.
+      1. Inspect task, project specs, and Git/worktree state first:
+         - Run `trellisx task get <task_slug> --docs --json` and `trellisx context --json` to read the task record (including `base_branch` if set), worktree context, and available spec packages.
+         - Check project specs and repository conventions that govern closeout, commit style/ordering, branching, merging, PRs, or spec updates — run `trellisx spec match <changed-files...> --content --json`, inspect repo/workflow/git-related specs under `.trellis/spec/` when present, and check repository guides (`AGENTS.md`, `CONTRIBUTING.md`, `.trellis/workflow.md`) if relevant.
+         - Inspect `git rev-parse --show-toplevel`, current branch, `git worktree list`, `git status --porcelain`, recent `git log --oneline -5`, `git remote -v`, and available hosting/PR CLIs (such as `gh` or `glab`) if present.
+         - Separate task-scoped dirty files from any unrecognized/unrelated dirty files (never silently include unrecognized files).
+      2. Dynamically build closeout options from project specs and actual repo state (do not force a rigid fixed preset list), then reply normally and end your turn without calling `report_step`:
+         - Explicitly cite any governing project spec/policy constraints discovered (e.g., PR-only branch protection, forbidden direct merge, commit message/batching rules, squash vs merge, or archive/journal commit separation), and avoid offering options that violate them (or clearly warn if a spec restricts an action).
+         - Always include a safe baseline option to run Trellis closeout only (`task finish` / `journal add` / `task archive`, no Git write operations), alongside the concrete Git delivery options that fit both the project's specs and current repo/worktree/remote state (for example: commit, merge, push, PR, or project-specific combinations), plus support for custom user instructions.
+         - Show the proposed file grouping (excluding unrecognized dirty files by default), suggested commit message(s) aligned with specs/history, and detected target branch/remote state. If the working tree is already clean, adapt the options accordingly.
+         - Invite the user to reply directly in chat with their chosen option or custom instructions so you can execute the closeout and complete the step.
+      3. Execute only the user's confirmed closeout plan safely:
+         - Never run `git commit --amend`, `git push --force`, or destructive `git reset` / `git checkout --`, and never silently stage unrecognized dirty files.
+         - Follow the project's spec-defined commit/archive ordering when committing (defaulting when no spec prescribes otherwise to: commit confirmed task-scoped work changes first to capture real commit hash(es) -> run `trellisx task finish <task_slug> --json`, `trellisx journal add --title "<title>" --summary "<summary>" --task <task_slug> --commits "<hashes>" --json`, and `trellisx task archive <task_slug> --json` -> if `.trellis/` updates landed in the current checkout and a clean branch is needed for commit/merge/push/PR, create a follow-up bookkeeping commit; if `.trellis/` updates landed in the main worktree instead, report that clearly rather than committing blindly there).
+         - If the user skips Git operations: run only `trellisx task finish`, `trellisx journal add`, and `trellisx task archive` without modifying Git state.
+         - If merging: verify the target base branch and target worktree are clean before merging; stop immediately on a dirty target worktree or merge conflict (do not guess conflict resolutions or discard local edits) and ask the user how to proceed.
+         - If pushing or creating a PR: verify the remote exists, push without `--force`, and create the PR with a concise summary and verification checklist when an authenticated PR CLI is available (otherwise report push status and provide the manual PR link/command).
+      4. Confirm final state and complete the step:
+         - Report the journal path, archive path, final verification status, applied spec constraints, and every executed (or skipped) Git/delivery action, then call `report_step` to finish.
     next: done
     options:
       role: trellis-explorer
